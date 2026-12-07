@@ -1,32 +1,33 @@
-with params as (
+WITH params AS (
   SELECT
-acs.account_id,
-s.date,
-sp.country,
-a.send_interval,
-a.is_verified,
-a.is_unsubscribed
-FROM DA.session_params sp
-inner join DA.account_session acs
-on sp.ga_session_id=acs.ga_session_id
-join DA.account a
-on acs.account_id=a.id
-join DA.session s
-on sp.ga_session_id=s.ga_session_id),
+    acs.account_id,
+    s.date,
+    sp.country,
+    a.send_interval,
+    a.is_verified,
+    a.is_unsubscribed
+  FROM DA.session_params sp
+  INNER JOIN DA.account_session acs
+    ON sp.ga_session_id = acs.ga_session_id
+  JOIN DA.account a
+    ON acs.account_id = a.id
+  JOIN DA.session s
+    ON sp.ga_session_id = s.ga_session_id
+),
 
-account_metrics as(
+account_metrics AS (
   SELECT
-  date,
-  country,
-  send_interval,
-  is_verified,
-  is_unsubscribed,
-  count(DISTINCT account_id) as account_cnt,
-  0 AS sent_msg,
-  0 AS open_msg,
-  0 AS visit_msg
-from params
-group by 1,2,3,4,5
+    date,
+    country,
+    send_interval,
+    is_verified,
+    is_unsubscribed,
+    COUNT(DISTINCT account_id) AS account_cnt,
+    0 AS sent_msg,
+    0 AS open_msg,
+    0 AS visit_msg
+  FROM params
+  GROUP BY 1, 2, 3, 4, 5
 ),
 
 email_metrics AS (
@@ -55,6 +56,7 @@ combined_base_metrics AS (
   UNION ALL
   SELECT * FROM email_metrics
 ),
+
 aggregated_base_metrics AS (
   SELECT
     date,
@@ -74,6 +76,7 @@ aggregated_base_metrics AS (
     is_verified,
     is_unsubscribed
 ),
+
 with_country_totals AS (
   SELECT
     date,
@@ -87,7 +90,9 @@ with_country_totals AS (
     visit_msg,
     SUM(account_cnt) OVER (PARTITION BY country) AS total_country_account_cnt,
     SUM(sent_msg) OVER (PARTITION BY country) AS total_country_sent_cnt
-  FROM aggregated_base_metrics),
+  FROM aggregated_base_metrics
+),
+
 with_ranks AS (
   SELECT
     date,
@@ -105,6 +110,7 @@ with_ranks AS (
     DENSE_RANK() OVER (ORDER BY total_country_sent_cnt DESC) AS rank_total_country_sent_cnt
   FROM with_country_totals
 )
+
 SELECT
   date,
   country,
@@ -121,4 +127,4 @@ SELECT
   rank_total_country_sent_cnt
 FROM with_ranks
 WHERE rank_total_country_account_cnt <= 10
-   OR rank_total_country_sent_cnt <= 10
+   OR rank_total_country_sent_cnt <= 10;
