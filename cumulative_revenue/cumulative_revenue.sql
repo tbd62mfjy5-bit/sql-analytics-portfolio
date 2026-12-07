@@ -7,14 +7,12 @@ with actual_revenue as (SELECT
     JOIN DA.session s ON o.ga_session_id = s.ga_session_id
     GROUP BY s.date), 
 
-  
-predict_revenue as (SELECT
+  predict_revenue as (SELECT
         date,
         SUM(predict) AS daily_predict_revenue,
         0 AS daily_actual_revenue
     FROM DA.revenue_predict
     GROUP BY date),
-
 
 revenues as (SELECT
     COALESCE(predict_revenue.date, actual_revenue.date) as date,
@@ -24,7 +22,6 @@ FROM predict_revenue
 FULL OUTER JOIN actual_revenue
 on predict_revenue.date=actual_revenue.date
 group by date)
-
 
 SELECT
 date,
