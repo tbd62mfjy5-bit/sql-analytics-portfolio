@@ -1,49 +1,54 @@
-with revenue as (SELECT
-        sp.continent as continent,
-        sum(p.price) as total_revenue,
-        sum(case when sp.device='mobile' then p.price end) as Revenue_from_Mobile,
-        sum(case when sp.device='desktop' then p.price end) as Revenue_from_Desktop
-      from DA.session_params sp
-      join DA.order o
-      on sp.ga_session_id=o.ga_session_id
-      join DA.product p
-      on o.item_id=p.item_id
-      join DA.session s
-      on sp.ga_session_id=s.ga_session_id
-      group by continent),
-revenue_percent as(
+WITH revenue AS (
   SELECT
-    continent,
-    total_revenue,
-    Revenue_from_Mobile,
-    Revenue_from_Desktop,
-    total_revenue / SUM(total_revenue) OVER() * 100 as percent_revenue_from_total
-  from revenue),
+    sp.continent AS continent,
+    SUM(p.price) AS total_revenue,
+    SUM(CASE WHEN sp.device = 'mobile' THEN p.price END) AS Revenue_from_Mobile,
+    SUM(CASE WHEN sp.device = 'desktop' THEN p.price END) AS Revenue_from_Desktop
+  FROM DA.session_params sp
+  JOIN DA.order o
+    ON sp.ga_session_id = o.ga_session_id
+  JOIN DA.product p
+    ON o.item_id = p.item_id
+  JOIN DA.session s
+    ON sp.ga_session_id = s.ga_session_id
+  GROUP BY continent
+),
 
-countings as(
+revenue_percent AS (
   SELECT
     continent,
-    count(a.id) as Account_Count,
-  count(case when a.is_verified=1 then 1 end) as Verified_Account,
-  count(acs.ga_Session_id) as Session_Count
-  from DA.account a
-  left join DA.account_session acs
-  on a.id=acs.account_id
-  join DA.session s
-  on acs.ga_session_id=s.ga_session_id
-  join DA.session_params sp
-  on s.ga_session_id=sp.ga_session_id
-  group by sp.continent
-)
-SELECT
-countings.continent,
     total_revenue,
     Revenue_from_Mobile,
     Revenue_from_Desktop,
-    percent_revenue_from_total,
-    Account_Count,
-    Verified_Account,
-    Session_Count
-    FROM revenue_percent
-    join countings
-    on revenue_percent.continent=countings.continent
+    total_revenue / SUM(total_revenue) OVER () * 100 AS percent_revenue_from_total
+  FROM revenue
+),
+
+countings AS (
+  SELECT
+    sp.continent AS continent,
+    COUNT(a.id) AS Account_Count,
+    COUNT(CASE WHEN a.is_verified = 1 THEN 1 END) AS Verified_Account,
+    COUNT(acs.ga_session_id) AS Session_Count
+  FROM DA.account a
+  LEFT JOIN DA.account_session acs
+    ON a.id = acs.account_id
+  JOIN DA.session s
+    ON acs.ga_session_id = s.ga_session_id
+  JOIN DA.session_params sp
+    ON s.ga_session_id = sp.ga_session_id
+  GROUP BY sp.continent
+)
+
+SELECT
+  countings.continent,
+  total_revenue,
+  Revenue_from_Mobile,
+  Revenue_from_Desktop,
+  percent_revenue_from_total,
+  Account_Count,
+  Verified_Account,
+  Session_Count
+FROM revenue_percent
+JOIN countings
+  ON revenue_percent.continent = countings.continent;
